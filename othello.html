@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>오델로</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0f1720; --panel:#16212c; --panel-2:#1c2a37; --line:#2c4451;
+    --ink:#f3efe3; --muted:#92abb5; --gold:#f2b705; --ok:#4fc8c0; --danger:#e05353;
+    --felt:#1d6a46;
+  }
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font-family:"Noto Sans KR","Malgun Gothic",sans-serif; }
+  .wrap{ max-width:1000px; margin:0 auto; padding:18px 16px 60px; }
+  .top{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
+  .back{ color:var(--muted); text-decoration:none; font-size:13px; border:1px solid var(--line); border-radius:999px; padding:6px 12px; }
+  .back:hover{ color:var(--ink); border-color:var(--muted); }
+  h1{ font-family:"Black Han Sans","Noto Sans KR",sans-serif; font-size:30px; margin:0; letter-spacing:.02em; color:var(--gold); }
+  .sub{ color:var(--muted); font-size:13px; margin:0; }
+
+  .panel{ background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; }
+  .panel h2{ font-size:15px; margin:0 0 12px; color:var(--muted); font-weight:700; letter-spacing:.04em; }
+  .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .opt-label{ font-size:12px; color:var(--muted); margin:14px 0 6px; font-weight:700; letter-spacing:.04em; }
+  .opt-label:first-of-type{ margin-top:0; }
+
+  button{ font:inherit; color:var(--ink); background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:9px 14px; cursor:pointer; font-weight:700; font-size:14px; }
+  button:hover:not(:disabled){ border-color:var(--muted); }
+  button:disabled{ opacity:.4; cursor:default; }
+  button.primary{ background:var(--gold); color:#2a2000; border-color:var(--gold); }
+  button.primary:hover:not(:disabled){ filter:brightness(1.08); }
+  button.seg{ flex:1; min-width:110px; padding:12px; }
+  button.seg.sel{ background:rgba(242,183,5,.16); border-color:var(--gold); color:var(--gold); }
+
+  .name-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:14px; }
+  .name-grid label{ font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:5px; }
+  .name-grid input{ font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:9px 10px; font-size:14px; }
+  .name-grid input:focus{ outline:2px solid var(--gold); }
+  .check{ display:flex; align-items:center; gap:8px; margin-top:14px; font-size:14px; cursor:pointer; }
+  .check input{ width:18px; height:18px; accent-color:var(--gold); }
+
+  .rules{ margin-top:14px; font-size:13.5px; line-height:1.7; color:#d8e2e6; }
+  .rules ol{ margin:6px 0 0; padding-left:20px; }
+  .rules li{ margin-bottom:5px; }
+  .rules b{ color:var(--gold); }
+  [hidden]{ display:none !important; }
+
+  .game-grid{ display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+  @media(min-width:900px){ .game-grid{ grid-template-columns:minmax(0,580px) 1fr; align-items:start; } }
+
+  .status{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:12px; display:flex; flex-direction:column; gap:6px; min-height:84px; }
+  .status .turn{ display:flex; align-items:center; gap:10px; font-weight:900; font-size:17px; }
+  .status .hint{ font-size:13.5px; color:#d8e2e6; }
+  .status .note{ font-size:13px; color:var(--gold); font-weight:700; }
+
+  .ico{ display:inline-block; width:18px; height:18px; border-radius:50%; flex:none; box-shadow:0 1px 3px rgba(0,0,0,.6); }
+  .ico.b{ background:radial-gradient(circle at 34% 30%, #6a6a6a, #222 50%, #050505); border:1px solid #555; }
+  .ico.w{ background:radial-gradient(circle at 34% 30%, #fff, #ececec 55%, #b9b9b9); }
+
+  .board-wrap{ background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:12px; }
+  .frame{ display:grid; grid-template-columns:20px minmax(0,1fr); grid-template-rows:20px auto; max-width:560px; margin:0 auto; }
+  .cols{ grid-column:2; grid-row:1; display:grid; grid-template-columns:repeat(8,1fr); }
+  .rows{ grid-column:1; grid-row:2; display:grid; grid-template-rows:repeat(8,1fr); }
+  .cols span,.rows span{ color:var(--muted); font:500 11px "IBM Plex Mono",monospace; display:flex; align-items:center; justify-content:center; }
+  #board{
+    grid-column:2; grid-row:2; display:grid; grid-template-columns:repeat(8,1fr); grid-template-rows:repeat(8,1fr);
+    aspect-ratio:1; background:var(--felt); border:3px solid #0c3a25; border-radius:6px;
+    box-shadow:0 8px 24px rgba(0,0,0,.45), inset 0 0 40px rgba(0,0,0,.35); user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+  .cell{ position:relative; border:1px solid rgba(0,0,0,.38); }
+  .cell.legal{ cursor:pointer; }
+  .cell.legal:hover{ background:rgba(255,255,255,.09); }
+  .cell.star::before{ content:''; position:absolute; right:-5px; bottom:-5px; width:9px; height:9px; border-radius:50%; background:#0c3a25; z-index:3; }
+  .cell.hint::after{ content:''; position:absolute; inset:38%; border-radius:50%; background:rgba(255,255,255,.3); z-index:2; pointer-events:none; }
+  .cell .mk{ display:none; position:absolute; left:50%; top:50%; width:11px; height:11px; margin:-5.5px 0 0 -5.5px; border-radius:50%; background:var(--gold); box-shadow:0 0 0 2px rgba(0,0,0,.45); z-index:5; pointer-events:none; }
+  .cell.last .mk{ display:block; }
+  .cell.pf .dw::after{ content:''; position:absolute; inset:-3px; border-radius:50%; border:3px solid var(--gold); pointer-events:none; }
+
+  .dw{ position:absolute; inset:9%; perspective:500px; z-index:1; pointer-events:none; }
+  .dw.drop{ animation:drop .28s cubic-bezier(.3,1.5,.5,1); }
+  @keyframes drop{ from{ transform:scale(1.7); opacity:0; } to{ transform:scale(1); opacity:1; } }
+  .disc{ position:absolute; inset:0; transform-style:preserve-3d; transition:transform .5s ease; }
+  .disc.w{ transform:rotateY(180deg); }
+  .face{ position:absolute; inset:0; border-radius:50%; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
+  .face.bk{ background:radial-gradient(circle at 34% 30%, #6a6a6a 0%, #222 46%, #050505 100%); box-shadow:0 3px 6px rgba(0,0,0,.55), inset 0 -3px 5px rgba(0,0,0,.6); }
+  .face.wh{ transform:rotateY(180deg); background:radial-gradient(circle at 34% 30%, #ffffff 0%, #ececec 52%, #b9b9b9 100%); box-shadow:0 3px 6px rgba(0,0,0,.45), inset 0 -3px 5px rgba(0,0,0,.18); }
+
+  .pl{ display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--panel-2); margin-bottom:8px; }
+  .pl.on{ border-color:var(--gold); box-shadow:0 0 0 2px rgba(242,183,5,.35) inset; }
+  .pl .ico{ width:24px; height:24px; }
+  .pl-main{ flex:1; display:flex; flex-direction:column; min-width:0; }
+  .pl-main b{ font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pl-main small{ color:var(--muted); font-size:12px; }
+  .cnt{ font-family:"IBM Plex Mono",monospace; font-size:28px; font-weight:600; line-height:1; }
+  .bar{ display:flex; height:12px; border-radius:7px; overflow:hidden; border:1px solid var(--line); margin:4px 0 12px; background:#0d1218; }
+  .bar .bb{ background:#050505; transition:width .5s ease; }
+  .bar .bw{ background:#eee; transition:width .5s ease; }
+  .ctrl{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+
+  #log{ margin-top:10px; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:8px 10px; max-height:180px; overflow:auto; font-size:12px; color:var(--muted); font-family:"IBM Plex Mono",monospace; line-height:1.6; }
+
+  #result{ position:fixed; inset:0; background:rgba(5,10,15,.72); display:flex; align-items:center; justify-content:center; padding:20px; z-index:50; }
+  .modal-card{ background:var(--panel); border:2px solid var(--gold); border-radius:20px; padding:28px 26px; width:min(420px,100%); text-align:center; animation:pop .35s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes pop{ from{ transform:scale(.7); opacity:0; } to{ transform:scale(1); opacity:1; } }
+  .modal-card h3{ font-family:"Black Han Sans","Noto Sans KR",sans-serif; font-size:30px; margin:0 0 6px; color:var(--gold); }
+  .modal-card .sub2{ color:var(--muted); font-size:13px; margin-bottom:16px; }
+  .res-row{ display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:10px; background:var(--panel-2); margin-bottom:6px; border:1px solid var(--line); }
+  .res-row.win{ border-color:var(--gold); background:rgba(242,183,5,.12); }
+  .res-row .nm{ flex:1; text-align:left; font-weight:700; }
+  .res-row .sc{ font-family:"IBM Plex Mono",monospace; font-weight:600; font-size:18px; }
+  .modal-card .ctrl{ justify-content:center; margin-top:16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="back" href="index.html">← 게임 모음</a>
+    <h1>오델로</h1>
+    <p class="sub">상대 말을 끼워서 뒤집고, 마지막에 더 많은 말을 가진 쪽이 이겨요</p>
+  </div>
+
+  <section id="setup" class="panel">
+    <h2>게임 설정</h2>
+    <div class="opt-label">대전 방식</div>
+    <div class="row" id="modeRow">
+      <button class="seg sel" data-mode="pvp">2인 대전</button>
+      <button class="seg" data-mode="ai">AI 대전</button>
+    </div>
+    <div id="aiOpts" hidden>
+      <div class="opt-label">내가 잡을 말</div>
+      <div class="row" id="colorRow">
+        <button class="seg sel" data-color="1">흑 (먼저 시작)</button>
+        <button class="seg" data-color="-1">백 (나중에 시작)</button>
+      </div>
+      <div class="opt-label">난이도</div>
+      <div class="row" id="levelRow">
+        <button class="seg" data-level="easy">쉬움</button>
+        <button class="seg sel" data-level="normal">보통</button>
+        <button class="seg" data-level="hard">어려움</button>
+      </div>
+    </div>
+    <div class="name-grid" id="nameGrid"></div>
+    <label class="check"><input type="checkbox" id="hintChk" checked> 둘 수 있는 칸 표시하기</label>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" id="startBtn">게임 시작</button>
+      <button id="ruleToggleBtn">규칙 보기</button>
+    </div>
+    <div class="rules" id="ruleBox" hidden>
+      <ol>
+        <li><b>시작</b>: 8×8 판 가운데에 흑 2개, 백 2개를 엇갈려 놓고 시작해요. <b>흑이 먼저</b> 둬요.</li>
+        <li><b>두는 법</b>: 자기 말을 빈 칸에 놓았을 때, 상대 말이 <b>내 말 사이에 끼는</b> 줄(가로·세로·대각선)이 있어야 해요. 끼인 상대 말은 모두 내 말로 뒤집혀요.</li>
+        <li>뒤집을 수 있는 칸이 하나도 없으면 <b>패스</b>하고 상대가 이어서 둬요(자동으로 넘어가요).</li>
+        <li><b>끝</b>: 판이 가득 차거나 두 사람 모두 둘 수 없으면 끝나요. 말이 더 많은 쪽이 이기고, 같으면 무승부예요.</li>
+        <li><b>팁</b>: 네 모서리 칸은 한 번 차지하면 절대 뒤집히지 않아요. 지금 많이 뒤집는 것보다 상대가 둘 곳을 줄이는 게 더 중요할 때가 많아요.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="game" hidden>
+    <div class="game-grid">
+      <div>
+        <div class="status" id="status"></div>
+        <div class="board-wrap">
+          <div class="frame">
+            <div class="cols" id="colLabels"></div>
+            <div class="rows" id="rowLabels"></div>
+            <div id="board"></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="panel">
+          <h2>점수</h2>
+          <div id="scoreBox"></div>
+          <div class="bar"><div class="bb" id="barB"></div><div class="bw" id="barW"></div></div>
+          <div class="ctrl">
+            <button id="undoBtn">되돌리기</button>
+            <button id="hintBtn">표시 끄기</button>
+            <button id="resultBtn" hidden>결과 보기</button>
+          </div>
+          <div class="ctrl">
+            <button id="restartBtn">설정으로 돌아가기</button>
+            <button id="logToggleBtn">진행 기록</button>
+          </div>
+          <div id="log" hidden></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="result" hidden>
+  <div class="modal-card">
+    <h3 id="resTitle"></h3>
+    <div class="sub2" id="resSub"></div>
+    <div id="resRows"></div>
+    <div class="ctrl">
+      <button class="primary" id="resAgain">다시 하기</button>
+      <button id="resClose">판 보기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ====== 상수 ======
+const BLK = 1, WHT = -1;
+const COLS = 'ABCDEFGH';
+const DIRS8 = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+const RAYS = Array.from({ length: 64 }, (_, i) => DIRS8.map(([dr, dc]) => {
+  const ray = [];
+  let r = (i >> 3) + dr, c = (i & 7) + dc;
+  while(r >= 0 && r < 8 && c >= 0 && c < 8){ ray.push(r * 8 + c); r += dr; c += dc; }
+  return ray;
+}));
+// 위치 가치표(모서리는 크게, 모서리 옆 칸은 위험)
+const W = [
+  100,-20, 10,  5,  5, 10,-20,100,
+  -20,-50, -2, -2, -2, -2,-50,-20,
+   10, -2, -1, -1, -1, -1, -2, 10,
+    5, -2, -1, -1, -1, -1, -2,  5,
+    5, -2, -1, -1, -1, -1, -2,  5,
+   10, -2, -1, -1, -1, -1, -2, 10,
+  -20,-50, -2, -2, -2, -2,-50,-20,
+  100,-20, 10,  5,  5, 10,-20,100
+];
+const LEVEL_NAME = { easy: '쉬움', normal: '보통', hard: '어려움' };
+
+// ====== 규칙 엔진 ======
+function coord(i){ return COLS[i & 7] + ((i >> 3) + 1); }
+function getFlips(b, i, color){
+  if(b[i] !== 0) return null;
+  let out = null;
+  const rays = RAYS[i];
+  for(let d = 0; d < 8; d++){
+    const ray = rays[d];
+    let k = 0;
+    while(k < ray.length && b[ray[k]] === -color) k++;
+    if(k > 0 && k < ray.length && b[ray[k]] === color){
+      if(!out) out = [];
+      for(let j = 0; j < k; j++) out.push(ray[j]);
+    }
+  }
+  return out;
+}
+function hasFlip(b, i, color){
+  const rays = RAYS[i];
+  for(let d = 0; d < 8; d++){
+    const ray = rays[d];
+    let k = 0;
+    while(k < ray.length && b[ray[k]] === -color) k++;
+    if(k > 0 && k < ray.length && b[ray[k]] === color) return true;
+  }
+  return false;
+}
+function genMoves(b, color){
+  const res = [];
+  for(let i = 0; i < 64; i++){
+    if(b[i] !== 0) continue;
+    const f = getFlips(b, i, color);
+    if(f) res.push({ i, f });
+  }
+  return res;
+}
+function countMoves(b, color){
+  let n = 0;
+  for(let i = 0; i < 64; i++) if(b[i] === 0 && hasFlip(b, i, color)) n++;
+  return n;
+}
+function countDiscs(b){
+  let bk = 0, wh = 0;
+  for(let i = 0; i < 64; i++){ if(b[i] === BLK) bk++; else if(b[i] === WHT) wh++; }
+  return { bk, wh };
+}
+function startBoard(){
+  const b = Array(64).fill(0);
+  b[3 * 8 + 3] = WHT; b[3 * 8 + 4] = BLK; b[4 * 8 + 3] = BLK; b[4 * 8 + 4] = WHT;
+  return b;
+}
+
+// ====== AI ======
+function evaluate(b, color){
+  let pos = 0;
+  for(let i = 0; i < 64; i++){ const v = b[i]; if(v !== 0) pos += W[i] * v; }
+  const mm = countMoves(b, color), om = countMoves(b, -color);
+  return pos * color + 6 * (mm - om);
+}
+function finalDiff(b, color){
+  let d = 0;
+  for(let i = 0; i < 64; i++) d += b[i];
+  return d * color;
+}
+function search(b, color, depth, alpha, beta, passed, ctx){
+  if((++ctx.nodes & 511) === 0 && performance.now() > ctx.deadline) ctx.expired = true;
+  if(ctx.expired) return 0;
+  if(depth === 0) return evaluate(b, color);
+  const moves = genMoves(b, color);
+  if(moves.length === 0){
+    if(passed) return finalDiff(b, color) * 1000;
+    return -search(b, -color, depth, -beta, -alpha, true, ctx);
+  }
+  moves.sort((x, y) => W[y.i] - W[x.i]);
+  let best = -Infinity;
+  for(const m of moves){
+    b[m.i] = color;
+    for(const j of m.f) b[j] = color;
+    const v = -search(b, -color, depth - 1, -beta, -alpha, false, ctx);
+    b[m.i] = 0;
+    for(const j of m.f) b[j] = -color;
+    if(ctx.expired) return 0;
+    if(v > best) best = v;
+    if(best > alpha) alpha = best;
+    if(alpha >= beta) break;
+  }
+  return best;
+}
+function rootSearch(b, color, moves, depth, ctx){
+  let best = null, bestV = -Infinity, alpha = -Infinity;
+  for(const m of moves){
+    b[m.i] = color;
+    for(const j of m.f) b[j] = color;
+    const v = -search(b, -color, depth - 1, -Infinity, -alpha, false, ctx);
+    b[m.i] = 0;
+    for(const j of m.f) b[j] = -color;
+    if(ctx.expired) return null;
+    if(v > bestV){ bestV = v; best = m; }
+    if(bestV > alpha) alpha = bestV;
+  }
+  return { move: best, value: bestV };
+}
+function chooseMove(board, color, level, opts){
+  opts = opts || {};
+  const moves = genMoves(board, color);
+  if(moves.length === 0) return -1;
+  if(moves.length === 1) return moves[0].i;
+  if(level === 'easy'){
+    // 가장 많이 뒤집는 수(같으면 무작위)
+    let max = 0;
+    for(const m of moves) if(m.f.length > max) max = m.f.length;
+    const top = moves.filter(m => m.f.length === max);
+    return top[Math.floor(Math.random() * top.length)].i;
+  }
+  const b = board.slice();
+  if(level === 'normal'){
+    const ctx = { nodes: 0, deadline: Infinity, expired: false };
+    const scored = [];
+    for(const m of moves){
+      b[m.i] = color;
+      for(const j of m.f) b[j] = color;
+      const v = -search(b, -color, 1, -Infinity, Infinity, false, ctx);
+      b[m.i] = 0;
+      for(const j of m.f) b[j] = -color;
+      scored.push({ i: m.i, v });
+    }
+    const top = Math.max(...scored.map(s => s.v));
+    const near = scored.filter(s => s.v >= top - 4);
+    return near[Math.floor(Math.random() * near.length)].i;
+  }
+  // 어려움: 반복 깊이 증가 탐색 + 막판 완전 탐색
+  const budget = opts.budgetMs || 900;
+  const empties = 64 - (countDiscs(board).bk + countDiscs(board).wh);
+  moves.sort((x, y) => W[y.i] - W[x.i]);
+  let bestMove = moves[0];
+  if(empties <= 9){
+    const ctx = { nodes: 0, deadline: performance.now() + budget * 1.6, expired: false };
+    const r = rootSearch(b, color, moves.slice(), empties, ctx);
+    if(r) return r.move.i;
+  }
+  const ctx = { nodes: 0, deadline: performance.now() + budget, expired: false };
+  let ordered = moves.slice();
+  for(let depth = 2; depth <= 10; depth++){
+    const r = rootSearch(b, color, ordered, depth, ctx);
+    if(!r) break;
+    bestMove = r.move;
+    ordered = [bestMove].concat(ordered.filter(m => m !== bestMove));
+    if(ctx.expired) break;
+  }
+  return bestMove.i;
+}
+
+// ====== 상태 ======
+let S = null;
+let history = [];
+let thinking = false;
+let aiToken = 0;
+let setupMode = 'pvp', setupColor = 1, setupLevel = 'normal';
+let cells = [];
+let curLegal = new Map();
+
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function nm(color){ return S.names[color]; }
+function slog(msg){ S.log.push(msg); }
+function pushUndo(){ history.push(JSON.stringify(S)); if(history.length > 100) history.shift(); }
+
+function newGame(opts){
+  S = {
+    board: startBoard(), turn: BLK, mode: opts.mode, human: opts.human, level: opts.level,
+    names: opts.names, hints: opts.hints,
+    over: false, last: -1, lastFlips: [], note: '', result: null, showResult: false, log: []
+  };
+  history = [];
+  thinking = false;
+  aiToken++;
+  slog('게임 시작 — 흑이 먼저 둬요');
+}
+
+function applyMove(i){
+  const color = S.turn;
+  const fl = getFlips(S.board, i, color);
+  if(!fl) return false;
+  S.board[i] = color;
+  for(const j of fl) S.board[j] = color;
+  S.last = i;
+  S.lastFlips = fl;
+  slog(`${nm(color)}(${color === BLK ? '흑' : '백'}) ${coord(i)} — ${fl.length}개 뒤집음`);
+  S.turn = -color;
+  S.note = '';
+  settleTurn();
+  return true;
+}
+
+function settleTurn(){
+  const b = S.board;
+  if(genMoves(b, S.turn).length > 0) return;
+  if(genMoves(b, -S.turn).length > 0){
+    const passer = S.turn;
+    S.note = `${nm(passer)}(${passer === BLK ? '흑' : '백'})은 둘 곳이 없어 패스했어요`;
+    slog(S.note);
+    S.turn = -S.turn;
+    return;
+  }
+  finish();
+}
+
+function finish(){
+  const c = countDiscs(S.board);
+  S.over = true;
+  S.showResult = true;
+  let winner = 0;
+  if(c.bk > c.wh) winner = BLK; else if(c.wh > c.bk) winner = WHT;
+  S.result = { bk: c.bk, wh: c.wh, winner };
+  slog(`게임 종료 — 흑 ${c.bk} : 백 ${c.wh}`);
+}
+
+function canHumanAct(){
+  return S && !S.over && !thinking && (S.mode === 'pvp' || S.turn === S.human);
+}
+
+function humanMove(i){
+  if(!canHumanAct()) return;
+  if(!curLegal.has(i)) return;
+  pushUndo();
+  applyMove(i);
+  render();
+  maybeAI();
+}
+
+function maybeAI(){
+  if(!S || S.over || S.mode !== 'ai' || S.turn === S.human) return;
+  thinking = true;
+  const tok = ++aiToken;
+  render();
+  setTimeout(() => {
+    if(tok !== aiToken) return;
+    const t0 = performance.now();
+    const mv = chooseMove(S.board, S.turn, S.level);
+    const wait = Math.max(0, 550 - (performance.now() - t0));
+    setTimeout(() => {
+      if(tok !== aiToken) return;
+      thinking = false;
+      applyMove(mv);
+      render();
+      maybeAI();
+    }, wait);
+  }, 60);
+}
+
+function undo(){
+  if(!S || thinking || history.length === 0) return;
+  aiToken++;
+  S = JSON.parse(history.pop());
+  render();
+  maybeAI();
+}
+
+// ====== 렌더링 ======
+function buildBoard(){
+  const boardEl = document.getElementById('board');
+  boardEl.innerHTML = '';
+  cells = [];
+  for(let i = 0; i < 64; i++){
+    const r = i >> 3, c = i & 7;
+    const cell = document.createElement('div');
+    cell.className = 'cell' + ((r === 1 || r === 5) && (c === 1 || c === 5) ? ' star' : '');
+    cell.dataset.i = i;
+    cell.innerHTML = '<span class="mk"></span>';
+    boardEl.appendChild(cell);
+    cells.push(cell);
+  }
+}
+
+function renderBoard(){
+  curLegal = S.over ? new Map() : new Map(genMoves(S.board, S.turn).map(m => [m.i, m.f]));
+  const actable = canHumanAct();
+  const lr = S.last >= 0 ? S.last >> 3 : 0, lc = S.last >= 0 ? S.last & 7 : 0;
+  for(let i = 0; i < 64; i++){
+    const cell = cells[i];
+    const v = S.board[i];
+    let dw = cell.querySelector('.dw');
+    if(v === 0){
+      if(dw) dw.remove();
+    } else {
+      if(!dw){
+        dw = document.createElement('div');
+        dw.className = 'dw drop';
+        dw.innerHTML = '<div class="disc"><div class="face bk"></div><div class="face wh"></div></div>';
+        dw.firstChild.classList.toggle('w', v === WHT);
+        cell.appendChild(dw);
+      } else {
+        const disc = dw.firstChild;
+        const isW = disc.classList.contains('w');
+        if(isW !== (v === WHT)){
+          const dist = S.last >= 0 ? Math.max(Math.abs((i >> 3) - lr), Math.abs((i & 7) - lc)) : 0;
+          disc.style.transitionDelay = (S.lastFlips.includes(i) ? dist * 70 : 0) + 'ms';
+          disc.classList.toggle('w', v === WHT);
+        }
+      }
+    }
+    const legal = actable && curLegal.has(i);
+    cell.classList.toggle('legal', legal);
+    cell.classList.toggle('hint', legal && S.hints);
+    cell.classList.toggle('last', i === S.last);
+    cell.classList.remove('pf');
+  }
+}
+
+function renderStatus(){
+  const box = document.getElementById('status');
+  const c = countDiscs(S.board);
+  let title, hint = '', note = S.note;
+  if(S.over){
+    title = '<span>게임 종료</span>';
+    const w = S.result.winner;
+    hint = w === 0 ? '무승부입니다.' : `${esc(nm(w))}(${w === BLK ? '흑' : '백'}) 승리!`;
+  } else {
+    const t = S.turn;
+    const ico = `<span class="ico ${t === BLK ? 'b' : 'w'}"></span>`;
+    if(thinking){
+      title = `${ico}<span>컴퓨터가 생각 중…</span>`;
+      hint = `난이도: ${LEVEL_NAME[S.level]}`;
+    } else {
+      title = `${ico}<span>${esc(nm(t))} 차례 (${t === BLK ? '흑' : '백'})</span>`;
+      hint = S.hints ? '점이 있는 칸을 눌러 말을 놓으세요' : '말을 놓을 칸을 누르세요';
+    }
+  }
+  box.innerHTML = `<div class="turn">${title}</div>` + (hint ? `<div class="hint">${hint}</div>` : '') + (note ? `<div class="note">${esc(note)}</div>` : '');
+}
+
+function renderSide(){
+  const c = countDiscs(S.board);
+  const rows = [BLK, WHT].map(col => {
+    const cnt = col === BLK ? c.bk : c.wh;
+    const on = !S.over && S.turn === col;
+    const mob = on && !thinking ? ` · 둘 수 있는 곳 ${curLegal.size}곳` : '';
+    return `<div class="pl ${on ? 'on' : ''}"><span class="ico ${col === BLK ? 'b' : 'w'}"></span><div class="pl-main"><b>${esc(nm(col))}</b><small>${col === BLK ? '흑' : '백'}${mob}</small></div><div class="cnt">${cnt}</div></div>`;
+  });
+  document.getElementById('scoreBox').innerHTML = rows.join('');
+  const total = c.bk + c.wh || 1;
+  document.getElementById('barB').style.width = (c.bk / total * 100) + '%';
+  document.getElementById('barW').style.width = (c.wh / total * 100) + '%';
+  document.getElementById('undoBtn').disabled = thinking || history.length === 0;
+  document.getElementById('hintBtn').textContent = S.hints ? '표시 끄기' : '표시 켜기';
+  document.getElementById('resultBtn').hidden = !S.over;
+}
+
+function renderLog(){
+  document.getElementById('log').innerHTML = S.log.slice(-80).reverse().map(esc).join('<br>');
+}
+
+function renderResult(){
+  const el = document.getElementById('result');
+  if(!(S.over && S.showResult)){ el.hidden = true; return; }
+  const { bk, wh, winner } = S.result;
+  document.getElementById('resTitle').textContent = winner === 0 ? '무승부' : `${nm(winner)} 승리!`;
+  document.getElementById('resSub').textContent = winner === 0 ? '말의 수가 똑같아요' : `${Math.abs(bk - wh)}개 차이로 이겼어요`;
+  document.getElementById('resRows').innerHTML = [BLK, WHT].map(col => {
+    const sc = col === BLK ? bk : wh;
+    return `<div class="res-row ${winner === col ? 'win' : ''}"><span class="ico ${col === BLK ? 'b' : 'w'}"></span><span class="nm">${esc(nm(col))}</span><span class="sc">${sc}개</span></div>`;
+  }).join('');
+  el.hidden = false;
+}
+
+function render(){
+  renderBoard();
+  renderStatus();
+  renderSide();
+  renderLog();
+  renderResult();
+}
+
+// ====== 설정 ======
+function renderNameInputs(){
+  const grid = document.getElementById('nameGrid');
+  if(setupMode === 'pvp'){
+    grid.innerHTML = `<label>흑 이름<input type="text" maxlength="10" value="흑" data-nc="1"></label><label>백 이름<input type="text" maxlength="10" value="백" data-nc="-1"></label>`;
+  } else {
+    grid.innerHTML = `<label>내 이름<input type="text" maxlength="10" value="나" data-nc="me"></label>`;
+  }
+}
+
+function startGame(){
+  const hints = document.getElementById('hintChk').checked;
+  let names;
+  if(setupMode === 'pvp'){
+    const bk = document.querySelector('[data-nc="1"]').value.trim() || '흑';
+    const wh = document.querySelector('[data-nc="-1"]').value.trim() || '백';
+    names = { 1: bk, '-1': wh };
+    newGame({ mode: 'pvp', human: BLK, level: 'normal', names, hints });
+  } else {
+    const me = document.querySelector('[data-nc="me"]').value.trim() || '나';
+    const cpu = `컴퓨터(${LEVEL_NAME[setupLevel]})`;
+    names = setupColor === BLK ? { 1: me, '-1': cpu } : { 1: cpu, '-1': me };
+    newGame({ mode: 'ai', human: setupColor, level: setupLevel, names, hints });
+  }
+  document.getElementById('setup').hidden = true;
+  document.getElementById('game').hidden = false;
+  buildBoard();
+  render();
+  maybeAI();
+}
+
+function showSetup(){
+  aiToken++;
+  thinking = false;
+  S = null; history = [];
+  document.getElementById('result').hidden = true;
+  document.getElementById('game').hidden = true;
+  document.getElementById('setup').hidden = false;
+}
+
+// ====== 이벤트 ======
+function selectSeg(rowId, btn){
+  document.querySelectorAll('#' + rowId + ' .seg').forEach(x => x.classList.toggle('sel', x === btn));
+}
+document.getElementById('modeRow').addEventListener('click', e => {
+  const b = e.target.closest('[data-mode]');
+  if(!b) return;
+  setupMode = b.dataset.mode;
+  selectSeg('modeRow', b);
+  document.getElementById('aiOpts').hidden = setupMode !== 'ai';
+  renderNameInputs();
+});
+document.getElementById('colorRow').addEventListener('click', e => {
+  const b = e.target.closest('[data-color]');
+  if(!b) return;
+  setupColor = Number(b.dataset.color);
+  selectSeg('colorRow', b);
+});
+document.getElementById('levelRow').addEventListener('click', e => {
+  const b = e.target.closest('[data-level]');
+  if(!b) return;
+  setupLevel = b.dataset.level;
+  selectSeg('levelRow', b);
+});
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('ruleToggleBtn').addEventListener('click', () => {
+  const box = document.getElementById('ruleBox');
+  box.hidden = !box.hidden;
+  document.getElementById('ruleToggleBtn').textContent = box.hidden ? '규칙 보기' : '규칙 접기';
+});
+
+const boardEl = document.getElementById('board');
+boardEl.addEventListener('click', e => {
+  const cell = e.target.closest('.cell');
+  if(!cell || !S) return;
+  humanMove(Number(cell.dataset.i));
+});
+boardEl.addEventListener('mouseover', e => {
+  cells.forEach(c => c.classList.remove('pf'));
+  const cell = e.target.closest('.cell');
+  if(!cell || !S || !canHumanAct()) return;
+  const fl = curLegal.get(Number(cell.dataset.i));
+  if(fl) for(const j of fl) cells[j].classList.add('pf');
+});
+boardEl.addEventListener('mouseleave', () => cells.forEach(c => c.classList.remove('pf')));
+
+document.getElementById('undoBtn').addEventListener('click', undo);
+document.getElementById('hintBtn').addEventListener('click', () => { if(S){ S.hints = !S.hints; render(); } });
+let restartArmed = false, restartTimer = null;
+document.getElementById('restartBtn').addEventListener('click', () => {
+  const btn = document.getElementById('restartBtn');
+  if(S && history.length > 0 && !S.over && !restartArmed){
+    restartArmed = true;
+    btn.textContent = '정말 돌아갈까요? (한 번 더 누르세요)';
+    clearTimeout(restartTimer);
+    restartTimer = setTimeout(() => { restartArmed = false; btn.textContent = '설정으로 돌아가기'; }, 3000);
+    return;
+  }
+  clearTimeout(restartTimer);
+  restartArmed = false;
+  btn.textContent = '설정으로 돌아가기';
+  showSetup();
+});
+document.getElementById('logToggleBtn').addEventListener('click', () => {
+  const el = document.getElementById('log');
+  el.hidden = !el.hidden;
+});
+document.getElementById('resultBtn').addEventListener('click', () => { if(S){ S.showResult = true; renderResult(); } });
+document.getElementById('resClose').addEventListener('click', () => { if(S){ S.showResult = false; renderResult(); } });
+document.getElementById('resAgain').addEventListener('click', () => {
+  const o = { mode: S.mode, human: S.human, level: S.level, names: S.names, hints: S.hints };
+  newGame(o);
+  buildBoard();
+  render();
+  maybeAI();
+});
+
+// 좌표 라벨
+document.getElementById('colLabels').innerHTML = [...COLS].map(c => `<span>${c}</span>`).join('');
+document.getElementById('rowLabels').innerHTML = [1,2,3,4,5,6,7,8].map(n => `<span>${n}</span>`).join('');
+renderNameInputs();
+</script>
+</body>
+</html>
